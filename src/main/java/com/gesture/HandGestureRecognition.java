@@ -1,3 +1,5 @@
+package com.gesture;
+
 import javax.swing.*;
 import java.awt.*;
 import java.io.BufferedReader;
@@ -124,7 +126,7 @@ public class HandGestureRecognition extends JFrame {
         detectorThread = new Thread(() -> {
 
             try {
-
+///
                 String python = System.getProperty(
                         "python.executable",
                         "python"
@@ -140,7 +142,7 @@ public class HandGestureRecognition extends JFrame {
                 builder.redirectErrorStream(true);
 
                 process = builder.start();
-
+///
                 BufferedReader reader =
                         new BufferedReader(
                                 new InputStreamReader(

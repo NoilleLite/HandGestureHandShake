@@ -37,3 +37,21 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+
+# IntelliJ
+.idea/workspace.xml
+.idea/tasks.xml
+
+# Java
+target/
+*.class
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Operating system
+.DS_Store
+Thumbs.db
