@@ -108,6 +108,7 @@ public class HandGestureRecognition extends JFrame {
 
     }
 
+
     private void startDetection() {
 
         if (running) {
@@ -119,43 +120,27 @@ public class HandGestureRecognition extends JFrame {
         startButton.setEnabled(false);
         stopButton.setEnabled(true);
 
-        statusLabel.setText("Status: Starting MediaPipe...");
+        statusLabel.setText("Status: Setting up MediaPipe...");
 
-        gestureLabel.setText("Initializing camera...");
+        gestureLabel.setText("Initializing...");
 
         detectorThread = new Thread(() -> {
 
             try {
-///
-                String python = System.getProperty(
-                        "python.executable",
-                        "python"
+
+                // Automatically configure Python and install dependencies.
+                PythonManager.setup();
+
+                // Start the MediaPipe hand detection engine.
+                process = PythonManager.startDetector();
+
+                BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(process.getInputStream())
                 );
-
-                ProcessBuilder builder = new ProcessBuilder(
-                        python,
-                        "python/hand_detector.py"
-                );
-
-                builder.directory(new File("."));
-
-                builder.redirectErrorStream(true);
-
-                process = builder.start();
-///
-                BufferedReader reader =
-                        new BufferedReader(
-                                new InputStreamReader(
-                                        process.getInputStream()
-                                )
-                        );
 
                 String line;
 
-                while (
-                        running &&
-                                (line = reader.readLine()) != null
-                ) {
+                while (running && (line = reader.readLine()) != null) {
 
                     final String output = line;
 
@@ -163,38 +148,23 @@ public class HandGestureRecognition extends JFrame {
 
                         if (output.startsWith("GESTURE:")) {
 
-                            String gesture = output.substring(
-                                    "GESTURE:".length()
-                            );
+                            String gesture = output.substring(8);
 
                             gestureLabel.setText(
                                     "<html><center>" +
-                                            gesture.replace(
-                                                    " | ",
-                                                    "<br>"
-                                            ) +
+                                            gesture.replace(" | ", "<br>") +
                                             "</center></html>"
                             );
 
-                            statusLabel.setText(
-                                    "Status: Tracking hands"
-                            );
+                            statusLabel.setText("Status: Tracking hands");
 
                         } else if (output.startsWith("READY")) {
 
-                            statusLabel.setText(
-                                    "Status: Camera connected"
-                            );
+                            statusLabel.setText("Status: Camera connected");
 
                         } else if (output.startsWith("ERROR:")) {
 
-                            statusLabel.setText(
-                                    output
-                            );
-
-                            gestureLabel.setText(
-                                    "Detection error"
-                            );
+                            statusLabel.setText(output);
                         }
                     });
                 }
@@ -205,13 +175,10 @@ public class HandGestureRecognition extends JFrame {
 
                 SwingUtilities.invokeLater(() -> {
 
-                    statusLabel.setText(
-                            "Error: " + error.getMessage()
-                    );
+                    statusLabel.setText("Error: " + error.getMessage());
 
-                    gestureLabel.setText(
-                            "Could not start detection"
-                    );
+                    gestureLabel.setText("Detection failed");
+
                 });
 
             } finally {
@@ -223,11 +190,8 @@ public class HandGestureRecognition extends JFrame {
                     startButton.setEnabled(true);
                     stopButton.setEnabled(false);
 
-                    if (!"Stopped".equals(statusLabel.getText())) {
-                        statusLabel.setText(
-                                "Status: Stopped"
-                        );
-                    }
+                    statusLabel.setText("Status: Stopped");
+
                 });
             }
 
@@ -235,7 +199,6 @@ public class HandGestureRecognition extends JFrame {
 
         detectorThread.start();
     }
-
     private void stopDetection() {
 
         running = false;
