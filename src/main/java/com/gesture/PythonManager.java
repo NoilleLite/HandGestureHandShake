@@ -6,10 +6,11 @@ import java.nio.file.*;
 
 public class PythonManager {
 
-    private static final String PYTHON_DIR = "python";
     private static final String VENV_DIR = ".venv";
+    private static final String REQUIREMENTS =
+            "python/requirements.txt";
 
-    private static String pythonExecutable() {
+    private static String getPythonExecutable() {
 
         boolean windows = System.getProperty("os.name")
                 .toLowerCase().contains("win");
@@ -20,58 +21,86 @@ public class PythonManager {
                         : "bin/python");
     }
 
+    private static String findSystemPython() {
+
+        String[] candidates = {
+                "python",
+                "python3",
+                "py"
+        };
+
+        for (String candidate : candidates) {
+
+            try {
+
+                Process process = new ProcessBuilder(
+                        candidate,
+                        "--version"
+                )
+                        .redirectErrorStream(true)
+                        .start();
+
+                if (process.waitFor() == 0) {
+                    return candidate;
+                }
+
+            } catch (Exception ignored) {
+                // Try the next candidate.
+            }
+        }
+
+        throw new RuntimeException(
+                "Python 3 was not found. Please install Python."
+        );
+    }
+
     public static void setup() throws Exception {
 
-        boolean windows = System.getProperty("os.name")
-                .toLowerCase().contains("win");
-
-        Path venv = Paths.get(pythonExecutable());
+        Path venv = Paths.get(getPythonExecutable());
 
         if (!Files.exists(venv)) {
 
-            ProcessBuilder createVenv = new ProcessBuilder(
-                    "python",
+            String systemPython = findSystemPython();
+
+            Process createVenv = new ProcessBuilder(
+                    systemPython,
                     "-m",
                     "venv",
                     VENV_DIR
-            );
+            )
+                    .inheritIO()
+                    .start();
 
-            createVenv.inheritIO();
-
-            int result = createVenv.start().waitFor();
-
-            if (result != 0) {
+            if (createVenv.waitFor() != 0) {
                 throw new RuntimeException(
-                        "Could not create Python environment."
+                        "Failed to create Python environment."
                 );
             }
         }
 
-        ProcessBuilder install = new ProcessBuilder(
-                pythonExecutable(),
+        Process install = new ProcessBuilder(
+                getPythonExecutable(),
                 "-m",
                 "pip",
                 "install",
                 "-r",
-                PYTHON_DIR + File.separator + "requirements.txt"
-        );
+                REQUIREMENTS
+        )
+                .inheritIO()
+                .start();
 
-        install.inheritIO();
-
-        int result = install.start().waitFor();
-
-        if (result != 0) {
+        if (install.waitFor() != 0) {
             throw new RuntimeException(
-                    "Could not install MediaPipe dependencies."
+                    "Failed to install Python dependencies."
             );
         }
     }
 
-    public static Process startDetector() throws Exception {
+    public static Process startDetector() throws IOException {
 
         return new ProcessBuilder(
-                pythonExecutable(),
-                PYTHON_DIR + File.separator + "hand_detector.py"
+                getPythonExecutable(),
+                "python/hand_detector.py"
         )
                 .redirectErrorStream(true)
                 .start();
