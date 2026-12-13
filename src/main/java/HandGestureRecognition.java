@@ -1,244 +1,274 @@
-import org.opencv.core.*;
-import org.opencv.imgproc.Imgproc;
-import org.opencv.videoio.VideoCapture;
-import org.opencv.highgui.HighGui;
+import javax.swing.*;
+import java.awt.*;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.File;
 
-import java.util.ArrayList;
-import java.util.List;
+public class HandGestureRecognition extends JFrame {
 
-public class HandGestureRecognition {
+    private JLabel titleLabel;
+    private JLabel gestureLabel;
+    private JLabel statusLabel;
 
-    static {
-        nu.pattern.OpenCV.loadLocally();
-    }
+    private JButton startButton;
+    private JButton stopButton;
 
-    private static String recognizeGesture(
-            MatOfPoint contour,
-            MatOfInt hull) {
+    private Process process;
+    private Thread detectorThread;
 
-        MatOfInt4 defects = new MatOfInt4();
+    private volatile boolean running = false;
 
-        Imgproc.convexityDefects(contour, hull, defects);
+    public HandGestureRecognition() {
 
-        int fingerCount = 0;
+        setTitle("MediaPipe Hand Gesture Recognition");
 
-        int[] defectArray = defects.toArray();
-        Point[] points = contour.toArray();
+        setSize(700, 400);
 
-        for (int i = 0; i < defectArray.length; i += 4) {
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
-            int startIndex = defectArray[i];
-            int endIndex = defectArray[i + 1];
-            int farIndex = defectArray[i + 2];
+        setLocationRelativeTo(null);
 
-            double depth = defectArray[i + 3] / 256.0;
+        setLayout(new BorderLayout(15, 15));
 
-            Point start = points[startIndex];
-            Point end = points[endIndex];
-            Point far = points[farIndex];
-
-            double a = distance(start, end);
-            double b = distance(start, far);
-            double c = distance(end, far);
-
-            if (b == 0 || c == 0) {
-                continue;
-            }
-
-            double angle = Math.acos(
-                    Math.max(-1, Math.min(1,
-                            (b * b + c * c - a * a) / (2 * b * c)))
-            );
-
-            angle = Math.toDegrees(angle);
-
-            if (angle < 90 && depth > 15) {
-                fingerCount++;
-            }
-        }
-
-        defects.release();
-
-        // Convexity defects indicate gaps between fingers.
-        // Add one to estimate the total number of fingers.
-        fingerCount = Math.min(fingerCount + 1, 5);
-
-        switch (fingerCount) {
-            case 1:
-                return "ONE FINGER";
-            case 2:
-                return "PEACE SIGN / TWO FINGERS";
-            case 3:
-                return "THREE FINGERS";
-            case 4:
-                return "FOUR FINGERS";
-            case 5:
-                return "OPEN PALM";
-            default:
-                return "FIST";
-        }
-    }
-
-    private static double distance(Point p1, Point p2) {
-        return Math.sqrt(
-                Math.pow(p1.x - p2.x, 2) +
-                        Math.pow(p1.y - p2.y, 2)
+        getContentPane().setBackground(
+                new Color(30, 30, 40)
         );
+
+        // Application title.
+        titleLabel = new JLabel(
+                "HAND GESTURE RECOGNITION",
+                SwingConstants.CENTER
+        );
+
+        titleLabel.setFont(
+                new Font("Arial", Font.BOLD, 25)
+        );
+
+        titleLabel.setForeground(Color.WHITE);
+
+        add(titleLabel, BorderLayout.NORTH);
+
+        // Gesture display.
+        gestureLabel = new JLabel(
+                "Waiting for camera...",
+                SwingConstants.CENTER
+        );
+
+        gestureLabel.setFont(
+                new Font("Arial", Font.BOLD, 30)
+        );
+
+        gestureLabel.setForeground(
+                new Color(0, 220, 150)
+        );
+
+        add(gestureLabel, BorderLayout.CENTER);
+
+        // Bottom controls.
+        JPanel bottomPanel = new JPanel();
+
+        bottomPanel.setBackground(
+                new Color(30, 30, 40)
+        );
+
+        startButton = new JButton("START CAMERA");
+
+        stopButton = new JButton("STOP CAMERA");
+
+        statusLabel = new JLabel("Status: Stopped");
+
+        statusLabel.setForeground(Color.WHITE);
+
+        startButton.addActionListener(
+                e -> startDetection()
+        );
+
+        stopButton.addActionListener(
+                e -> stopDetection()
+        );
+
+        bottomPanel.add(startButton);
+        bottomPanel.add(stopButton);
+
+        add(bottomPanel, BorderLayout.SOUTH);
+
+        JPanel statusPanel = new JPanel();
+
+        statusPanel.setBackground(
+                new Color(30, 30, 40)
+        );
+
+        statusPanel.add(statusLabel);
+
+        add(statusPanel, BorderLayout.PAGE_END);
+
+        stopButton.setEnabled(false);
+
+    }
+
+    private void startDetection() {
+
+        if (running) {
+            return;
+        }
+
+        running = true;
+
+        startButton.setEnabled(false);
+        stopButton.setEnabled(true);
+
+        statusLabel.setText("Status: Starting MediaPipe...");
+
+        gestureLabel.setText("Initializing camera...");
+
+        detectorThread = new Thread(() -> {
+
+            try {
+
+                String python = System.getProperty(
+                        "python.executable",
+                        "python"
+                );
+
+                ProcessBuilder builder = new ProcessBuilder(
+                        python,
+                        "python/hand_detector.py"
+                );
+
+                builder.directory(new File("."));
+
+                builder.redirectErrorStream(true);
+
+                process = builder.start();
+
+                BufferedReader reader =
+                        new BufferedReader(
+                                new InputStreamReader(
+                                        process.getInputStream()
+                                )
+                        );
+
+                String line;
+
+                while (
+                        running &&
+                                (line = reader.readLine()) != null
+                ) {
+
+                    final String output = line;
+
+                    SwingUtilities.invokeLater(() -> {
+
+                        if (output.startsWith("GESTURE:")) {
+
+                            String gesture = output.substring(
+                                    "GESTURE:".length()
+                            );
+
+                            gestureLabel.setText(
+                                    "<html><center>" +
+                                            gesture.replace(
+                                                    " | ",
+                                                    "<br>"
+                                            ) +
+                                            "</center></html>"
+                            );
+
+                            statusLabel.setText(
+                                    "Status: Tracking hands"
+                            );
+
+                        } else if (output.startsWith("READY")) {
+
+                            statusLabel.setText(
+                                    "Status: Camera connected"
+                            );
+
+                        } else if (output.startsWith("ERROR:")) {
+
+                            statusLabel.setText(
+                                    output
+                            );
+
+                            gestureLabel.setText(
+                                    "Detection error"
+                            );
+                        }
+                    });
+                }
+
+                process.waitFor();
+
+            } catch (Exception error) {
+
+                SwingUtilities.invokeLater(() -> {
+
+                    statusLabel.setText(
+                            "Error: " + error.getMessage()
+                    );
+
+                    gestureLabel.setText(
+                            "Could not start detection"
+                    );
+                });
+
+            } finally {
+
+                running = false;
+
+                SwingUtilities.invokeLater(() -> {
+
+                    startButton.setEnabled(true);
+                    stopButton.setEnabled(false);
+
+                    if (!"Stopped".equals(statusLabel.getText())) {
+                        statusLabel.setText(
+                                "Status: Stopped"
+                        );
+                    }
+                });
+            }
+
+        });
+
+        detectorThread.start();
+    }
+
+    private void stopDetection() {
+
+        running = false;
+
+        if (process != null && process.isAlive()) {
+            process.destroy();
+
+            try {
+                if (!process.waitFor(2,
+                        java.util.concurrent.TimeUnit.SECONDS)) {
+                    process.destroyForcibly();
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                process.destroyForcibly();
+            }
+        }
+
+        gestureLabel.setText("Detection stopped");
+
+        statusLabel.setText("Status: Stopped");
+
+        startButton.setEnabled(true);
+        stopButton.setEnabled(false);
     }
 
     public static void main(String[] args) {
 
-        VideoCapture camera = new VideoCapture(0);
+        SwingUtilities.invokeLater(() -> {
 
-        if (!camera.isOpened()) {
-            System.out.println("Cannot access webcam!");
-            return;
-        }
+            HandGestureRecognition app =
+                    new HandGestureRecognition();
 
-        Mat frame = new Mat();
-        Mat ycrcb = new Mat();
-        Mat mask = new Mat();
-        Mat hierarchy = new Mat();
+            app.setVisible(true);
 
-        Mat kernel = Imgproc.getStructuringElement(
-                Imgproc.MORPH_ELLIPSE,
-                new Size(5, 5)
-        );
-
-        System.out.println("Hand Gesture Recognition Started");
-        System.out.println("Press ESC to exit.");
-
-        while (camera.read(frame)) {
-
-            if (frame.empty()) {
-                continue;
-            }
-
-            // Mirror camera image.
-            Core.flip(frame, frame, 1);
-
-            // Convert image to YCrCb color space.
-            Imgproc.cvtColor(
-                    frame,
-                    ycrcb,
-                    Imgproc.COLOR_BGR2YCrCb
-            );
-
-            // Skin color segmentation.
-            Core.inRange(
-                    ycrcb,
-                    new Scalar(0, 133, 77),
-                    new Scalar(255, 173, 127),
-                    mask
-            );
-
-            // Remove noise.
-            Imgproc.erode(mask, mask, kernel);
-            Imgproc.dilate(mask, mask, kernel);
-            Imgproc.GaussianBlur(
-                    mask,
-                    mask,
-                    new Size(7, 7),
-                    0
-            );
-
-            // Find hand contours.
-            List<MatOfPoint> contours = new ArrayList<>();
-
-            Imgproc.findContours(
-                    mask,
-                    contours,
-                    hierarchy,
-                    Imgproc.RETR_EXTERNAL,
-                    Imgproc.CHAIN_APPROX_SIMPLE
-            );
-
-            String gesture = "NO HAND DETECTED";
-
-            MatOfPoint largestContour = null;
-            double maxArea = 0;
-
-            for (MatOfPoint contour : contours) {
-
-                double area = Imgproc.contourArea(contour);
-
-                if (area > maxArea) {
-                    maxArea = area;
-                    largestContour = contour;
-                }
-            }
-
-            // Ignore small objects.
-            if (largestContour != null && maxArea > 3000) {
-
-                MatOfInt hull = new MatOfInt();
-
-                Imgproc.convexHull(
-                        largestContour,
-                        hull
-                );
-
-                gesture = recognizeGesture(
-                        largestContour,
-                        hull
-                );
-
-                // Draw detected hand contour.
-                List<MatOfPoint> handContours = new ArrayList<>();
-                handContours.add(largestContour);
-
-                Imgproc.drawContours(
-                        frame,
-                        handContours,
-                        -1,
-                        new Scalar(0, 255, 0),
-                        3
-                );
-
-                hull.release();
-            }
-
-            // Display recognized gesture.
-            Imgproc.putText(
-                    frame,
-                    "Gesture: " + gesture,
-                    new Point(30, 50),
-                    Imgproc.FONT_HERSHEY_SIMPLEX,
-                    1,
-                    new Scalar(0, 0, 255),
-                    3
-            );
-
-            HighGui.imshow(
-                    "Hand Gesture Recognition",
-                    frame
-            );
-
-            HighGui.imshow(
-                    "Hand Detection Mask",
-                    mask
-            );
-
-            int key = HighGui.waitKey(20);
-
-            if (key == 27) {
-                break;
-            }
-
-            for (MatOfPoint contour : contours) {
-                contour.release();
-            }
-        }
-
-        camera.release();
-        frame.release();
-        ycrcb.release();
-        mask.release();
-        hierarchy.release();
-        kernel.release();
-
-        HighGui.destroyAllWindows();
-
-        System.out.println("Application closed.");
+        });
     }
 }
