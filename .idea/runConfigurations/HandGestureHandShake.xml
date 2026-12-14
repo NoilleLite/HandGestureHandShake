@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Hand Gesture Recognition" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="com.gesture.Main" />
+    <module name="HandGestureHandShake" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

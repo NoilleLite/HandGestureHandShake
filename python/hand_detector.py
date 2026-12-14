@@ -9,6 +9,10 @@ import os
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 
+import json
+import time
+
+
 MODEL_PATH = os.path.join(
     os.path.dirname(__file__),
     "..",
@@ -148,6 +152,39 @@ def draw_hand(frame, landmarks):
         )
 
 
+def send_landmarks_to_java(result):
+
+    if not result.hand_landmarks:
+        return
+
+    # This first version records one hand at a time.
+    landmarks = result.hand_landmarks[0]
+
+    handedness = "Unknown"
+
+    if result.handedness and result.handedness[0]:
+        handedness = result.handedness[0][0].category_name
+
+    payload = {
+        "timestamp": int(time.time() * 1000),
+        "handedness": handedness,
+        "landmarks": [
+            {
+                "x": landmark.x,
+                "y": landmark.y,
+                "z": landmark.z
+            }
+            for landmark in landmarks
+        ]
+    }
+
+    print(
+        "LANDMARKS:" + json.dumps(payload, separators=(",", ":")),
+        flush=True
+    )
+
+
+
 def main():
     if not os.path.exists(MODEL_PATH):
         print("ERROR: MediaPipe model not found", flush=True)
@@ -190,10 +227,9 @@ def main():
                     int((time.monotonic() - start_time) * 1000)
                 )
 
-                result = detector.detect_for_video(
-                    mp_image,
-                    timestamp
-                )
+                result = detector.detect_for_video(mp_image, timestamp)
+                send_landmarks_to_java(result)
+
 
                 messages = []
 
@@ -244,6 +280,8 @@ def main():
 
                 if cv2.waitKey(1) & 0xFF == 27:
                     break
+
+
 
     except Exception as error:
         print("ERROR: " + str(error), flush=True)
