@@ -19,7 +19,7 @@ public class GestureComparator {
     private final double similarityScale;
 
     public GestureComparator() {
-        this(0.25);
+        this(0.5);//previously .25
     }
 
     public GestureComparator(double similarityScale) {

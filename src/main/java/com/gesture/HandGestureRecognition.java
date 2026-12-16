@@ -9,6 +9,8 @@ import java.io.File;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gesture.LockKey.HandshakeData;
+import com.gesture.LockKey.HandshakeLockKey;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -20,6 +22,9 @@ import java.util.List;
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
 import java.io.File;
+import java.util.Queue;
+
+
 
 public class HandGestureRecognition extends JFrame {
 
@@ -44,6 +49,9 @@ public class HandGestureRecognition extends JFrame {
 
 
     private volatile boolean running = false;
+
+    private HandshakeLockKey handshakeLockKey = new HandshakeLockKey();
+    private HandshakeData savedLock;
 
     public HandGestureRecognition() {
 
@@ -90,6 +98,9 @@ public class HandGestureRecognition extends JFrame {
         );
 
         add(gestureLabel, BorderLayout.CENTER);
+        //lock and key panel
+        JPanel handShakePanel = new JPanel();
+
 
         // Bottom controls.
         JPanel bottomPanel = new JPanel();
@@ -106,6 +117,13 @@ public class HandGestureRecognition extends JFrame {
         );
 
         //buttons
+
+        //handshake lock key buttons
+        JButton createLockButton = new JButton("Create A Handshake Lock");
+        createLockButton.addActionListener(e -> createLock());
+        JButton unlockButton = new JButton("Unlock A Handshake Lock");
+        unlockButton.addActionListener(e -> unlockLock());
+
 
         JButton compareButton = new JButton("Compare Saved Gestures");
 
@@ -138,10 +156,6 @@ public class HandGestureRecognition extends JFrame {
 
         stopButton = new JButton("STOP CAMERA");
 
-        statusLabel = new JLabel("Status: Stopped");
-
-        statusLabel.setForeground(Color.WHITE);
-
         startButton.addActionListener(
                 e -> startDetection()
         );
@@ -157,12 +171,15 @@ public class HandGestureRecognition extends JFrame {
         buttonPanel.add(stopRecordButton);
         buttonPanel.add(compareButton);
 
-        add(bottomPanel, BorderLayout.SOUTH);
+        handShakePanel.add(createLockButton);
+        handShakePanel.add(unlockButton);
 
         // Status label
         statusLabel = new JLabel("Ready");
+        statusLabel.setForeground(Color.WHITE);
 
-    // Status panel
+
+        // Status panel
         JPanel statusPanel = new JPanel(
                 new FlowLayout(FlowLayout.CENTER)
         );
@@ -173,12 +190,17 @@ public class HandGestureRecognition extends JFrame {
 
         statusPanel.add(statusLabel);
 
-    // Combine both panels
+    // Combine panels
         bottomPanel.add(buttonPanel, BorderLayout.CENTER);
         bottomPanel.add(statusPanel, BorderLayout.SOUTH);
+        bottomPanel.add(handShakePanel, BorderLayout.NORTH);
 
     // Add ONE bottom panel to the main window
         add(bottomPanel, BorderLayout.SOUTH);
+
+        //add HandShake panel
+
+
 
 
         stopButton.setEnabled(false);
@@ -365,8 +387,7 @@ public class HandGestureRecognition extends JFrame {
 
         try {
 
-            GestureData saved =
-                    gestureRecorder.stopRecording();
+            GestureData saved = gestureRecorder.stopRecording();
 
             statusLabel.setText(
                     "Saved " + saved.getName()
@@ -382,6 +403,10 @@ public class HandGestureRecognition extends JFrame {
         }
 
     }
+
+
+
+
 
 
     private void compareSavedGestures() {
@@ -453,6 +478,14 @@ public class HandGestureRecognition extends JFrame {
                     JOptionPane.ERROR_MESSAGE
             );
         }
+    }
+
+    private void createLock(){
+         savedLock = handshakeLockKey.createHandshakeLock();
+    }
+    private void unlockLock(){
+
+        handshakeLockKey.unlockHandshakeLock(new HandshakeData(savedLock));
     }
 
 
